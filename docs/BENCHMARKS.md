@@ -1,13 +1,33 @@
-# `mnemo-kv` Benchmarks & Cross-Architecture Validation (`v1.0`–`v4.3`)
+# `mnemo-kv` Benchmarks & Cross-Architecture Validation (`v1.0`–`v5.1`)
 
-All measurements below were collected on real models (`Qwen/Qwen2.5-7B-Instruct`, `ibm-granite/granite-3.1-3b-a800m-instruct` MoE, `MiniCPM5-15B-A2.5B`, `Flint v1.1 40B-A2.5B`, `LFM2.5-24B-A2B`, and hybrid DeltaNet+QSA `Qwen4-35B-A3B` inside `TheRofli/mnemonic v6.0–v6.4`) and real hardware (`AMD Ryzen 7 5800XT` 8C/16T Dual-Channel DDR4-3200 + `Samsung SSD 970 EVO Plus 1TB NVMe`, Windows 11, `FILE_FLAG_OVERLAPPED | FILE_FLAG_NO_BUFFERING`).
+All measurements below were collected on real models (`Qwen/Qwen2.5-7B-Instruct`, `ibm-granite/granite-3.1-3b-a800m-instruct` MoE, `MiniCPM5-15B-A2.5B`, `mneme-1 Preview 15B-A2.5B`, `Flint v1.1 40B-A2.5B`, `LFM2.5-24B-A2B`, and hybrid DeltaNet+QSA `Qwen4-35B-A3B` inside `TheRofli/mnemonic v6.0–v7.0`) and real hardware (`AMD Ryzen 7 5800XT` 8C/16T Dual-Channel DDR4-3200 + `Samsung SSD 970 EVO Plus 1TB NVMe`, Windows 11, `FILE_FLAG_OVERLAPPED | FILE_FLAG_NO_BUFFERING`).
 
 > **Raw Provenance:**
+> - **v5.1 Filled-Context `32K / 128K` Matrix (`mnemonic v7.0.0`, 42 runs):** [`v700_filled_context.jsonl`](https://github.com/TheRofli/mnemonic/blob/main/docs/benchmarks/v700_filled_context.jsonl)
 > - **v4.1 Deep-Position KLD (`16K` & `32K`) + Multi-Sample Paired `32K`/`128K`/Cross-Model RULER + `alpha` Ablation:** [`benchmarks/v41_deep_kld_16k.jsonl`](benchmarks/v41_deep_kld_16k.jsonl), [`benchmarks/v41_deep_kld_16k_32k_summary.json`](benchmarks/v41_deep_kld_16k_32k_summary.json), [`benchmarks/v41_multisample_ruler_32k.json`](benchmarks/v41_multisample_ruler_32k.json), [`benchmarks/v41_multisample_ruler_128k.json`](benchmarks/v41_multisample_ruler_128k.json), [`benchmarks/v41_multisample_ruler_crossmodel_32k.json`](benchmarks/v41_multisample_ruler_crossmodel_32k.json), [`benchmarks/v41_alpha_ablation_32k.json`](benchmarks/v41_alpha_ablation_32k.json)
 > - **v4.0 Live `32K / 64K / 128K / 256K` + 2-Level Hierarchical Quest + `HiSparse` Cap + `Flint v1.1` ISWA + RULER:** [`benchmarks/v40_ultralong_ruler.json`](benchmarks/v40_ultralong_ruler.json)
 > - **v3.0 Live `4K / 16K / 32K` + Offset-Binary AVX2 + `ggml-MT` + `StepReuse=4` + `12/12` RULER:** [`benchmarks/v30_live_speed_and_ruler.json`](benchmarks/v30_live_speed_and_ruler.json)
 > - **v2.1 Live `4K / 16K / 32K` + `K8V4` + Score-Adaptive + `Qwen4` MTP + `18/18` RULER:** [`benchmarks/v21_live_benchmarks.json`](benchmarks/v21_live_benchmarks.json)
 > - **v2.0 Live `llama.cpp` + `16K–32K` RULER JSONs:** [`benchmarks/v20_live_benchmarks.json`](benchmarks/v20_live_benchmarks.json), [`benchmarks/v20_ruler_eval.json`](benchmarks/v20_ruler_eval.json)
+
+---
+
+## v5.1 — Filled-Context `32K / 128K` Decode Inside `mnemonic v7.0.0`
+
+Ryzen 7 5800XT, DDR4-3200, Samsung 970 EVO Plus, optional `RTX 4070 SUPER` (Vulkan, `≤ 2.0 GB` VRAM, Qwen4 `MAX ≤ 2.5 GB`), `Balanced` mode, context really filled (`31.8K` / `130.1K` tokens), then three chat turns at full depth (`160` tokens each, idle PC). Full 42-run table: [`mnemonic` Benchmarks, section 12](https://github.com/TheRofli/mnemonic/blob/main/docs/BENCHMARKS.md#12-v700-long-context-decode-32k--128k-and-mneme-1-preview).
+
+| Model & Context | SSD (`5.9–15.1 GB` RAM) | Full RAM | GPU Assist `GENERATE` | GPU Assist `MAX` |
+| --- | ---: | ---: | ---: | ---: |
+| **MiniCPM5-15B-A2.5B, 32K** | **19.0 tok/s** *(v5.0: 11.9)* | **21.0 tok/s** *(12.8)* | **29.1 tok/s** *(1.26 GB GPU sparse)* | **30.4 tok/s** *(2.02 GB `q8_0`)* |
+| **MiniCPM5-15B-A2.5B, 128K** | **15.3 tok/s** *(v5.0: 11.1)* | **21.7 tok/s** *(11.8)* | **29.2 tok/s** *(1.30 GB GPU sparse)* | **29.2 tok/s** *(1.30 GB, 2.23× vs v5.0)* |
+| **mneme-1 Preview, 32K** | **18.3 tok/s** | **22.3 tok/s** | **30.6 tok/s** *(1.32 GB GPU sparse)* | **31.7 tok/s** *(1.68 GB `q8_0/q4_0`)* |
+| **mneme-1 Preview, 128K** | **14.7 tok/s** | **18.5 tok/s** | — | **28.7 tok/s** *(1.36 GB GPU sparse)* |
+| **Qwen4-35B-A3B, 32K** *(own MTP)* | **14.0 tok/s** *(v5.0: 12.3)* | **14.5 tok/s** *(13.4)* | 11.3 tok/s *(1.33 GB)* | **27.8 tok/s** *(2.51 GB, 2.73× vs v5.0)* |
+| **Qwen4-35B-A3B, 128K** *(own MTP)* | **12.2 tok/s** *(v5.0: 10.5)* | **14.3 tok/s** *(10.5)* | 10.8 tok/s *(1.33 GB)* | **26.1 tok/s** *(2.51 GB, 6.47× vs v5.0)* |
+
+**Teacher-forced KLD quality gate (`MiniCPM5`, `Balanced` `K8V4` vs stock dense FP16):**
+- **32K:** CPU `mnemo-kv v5.1` `KLD = 0.0673` (`Top-1 88.89%`, `ΔPPL +1.86%`) · Vulkan GPU sparse KV `KLD = 0.0654` (`Top-1 89.49%`, `ΔPPL +2.46%`).
+- **128K:** CPU `mnemo-kv v5.1` `KLD = 0.1522` (`Text 0.1132`, `Top-1 90.30%`) · Vulkan GPU sparse KV `KLD = 0.1812` (`Text 0.1083`, `Top-1 88.69%`).
 
 ---
 

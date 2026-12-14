@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/TheRofli/mnemo-kv/releases/latest"><img src="https://img.shields.io/badge/RELEASE-v5.0.0-2EE6C5?style=for-the-badge&labelColor=111015" alt="Release v5.0.0" /></a>
+  <a href="https://github.com/TheRofli/mnemo-kv/releases/latest"><img src="https://img.shields.io/badge/RELEASE-v5.1.0-2EE6C5?style=for-the-badge&labelColor=111015" alt="Release v5.1.0" /></a>
   <img src="https://img.shields.io/badge/GPU%20REQUIRED-NONE%20(PURE%20CPU)-18D860?style=for-the-badge&labelColor=111015" alt="Pure CPU" />
   <img src="https://img.shields.io/badge/TESTS-28%2F28%20PASS-FFB800?style=for-the-badge&labelColor=111015" alt="28/28 Tests" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/LICENSE-MIT-18D860?style=for-the-badge&labelColor=111015" alt="MIT License" /></a>
@@ -41,9 +41,11 @@ index, picks pages until each head is covered, fetches the missing ones and atte
 
 ## Models
 
-Generation speed inside [`mnemonic`](https://github.com/TheRofli/mnemonic) v6.9.0, tok/s, `Balanced`, with the context
-really filled (then three more chat turns at that depth). `mnemo-kv` keeps 20% of the pages in RAM (at most 256 per
-layer) and the rest on NVMe.
+Generation speed inside [`mnemonic`](https://github.com/TheRofli/mnemonic) v7.0.0, tok/s, `Balanced`, with the context
+really filled (then three more chat turns at that depth). `mnemo-kv` v5.1 keeps the full `K8V4` cache in RAM when the
+budget allows without starving experts (falling back to 20% RAM / 80% NVMe on tight budgets), fans decode out across an
+8-thread persistent pool with split-K attention, and runs native Vulkan GPU sparse attention on `MiniCPM5` / `mneme-1`
+in GPU Assist.
 
 <details open>
 <summary><img src="assets/models/openbmb.png" width="22" alt="" align="middle"> &nbsp;<b>MiniCPM5-15B-A2.5B</b> &nbsp;·&nbsp; 28 attention layers</summary>
@@ -52,11 +54,11 @@ layer) and the rest on NVMe.
 
 | DDR4-3200 | 32K | 128K |
 | --- | ---: | ---: |
-| Model on NVMe (SSD mode, 5.9–6.0 GB RAM) | 11.9 | 11.1 |
-| Model in RAM | 12.8 | 11.8 |
-| Model in RAM + GPU Assist `MAX` | 31.6\* | **13.1** |
+| Model on NVMe (SSD mode, 5.9–6.0 GB RAM) | 19.0 | 15.3 |
+| Model in RAM | 21.0 | 21.7 |
+| Model in RAM + GPU Assist `MAX` | 30.4\* | **29.2** |
 
-<sub>\* At 32K, `MAX` keeps the whole KV cache in VRAM and `mnemo-kv` is off; at 128K it serves all but the last 7 layers.</sub>
+<sub>\* At 32K, `MAX` keeps the whole `q8_0` KV cache in VRAM (`GENERATE` runs GPU sparse `mnemo-kv` at 29.1 tok/s, 1.26 GB VRAM); at 128K both `GENERATE` and `MAX` run GPU sparse `mnemo-kv` at 29.2 tok/s in 1.30 GB VRAM.</sub>
 
 </details>
 
@@ -67,11 +69,11 @@ layer) and the rest on NVMe.
 
 | DDR4-3200 | 32K | 128K |
 | --- | ---: | ---: |
-| Model on NVMe (SSD mode, 10.9–15.2 GB RAM) | 12.3 | 10.5 |
-| Model in RAM | 13.4 | 10.5 |
-| Model in RAM + GPU Assist `MAX` | 10.2 | 4.0 |
+| Model on NVMe (SSD mode, 11.4–15.1 GB RAM) | 14.0 | 12.2 |
+| Model in RAM | 14.5 | 14.3 |
+| Model in RAM + GPU Assist `MAX` | **27.8** | **26.1** |
 
-<sub>Known issue in `mnemonic`: with a filled long context, Qwen4's GPU Assist is slower than the CPU alone. `mnemo-kv`'s own time per token is the same in both (about 5 ms of attention and 10–13 ms of NVMe wait at 128K).</sub>
+<sub>With zero-copy CPU indexer placement and all 41 dense layers on GPU (`2.51 GB ≤ 2.56 GB` VRAM).</sub>
 
 </details>
 
@@ -79,8 +81,8 @@ layer) and the rest on NVMe.
 
 | | MiniCPM5, 32K | MiniCPM5, 128K | Qwen4, 32K | Qwen4, 128K |
 | --- | ---: | ---: | ---: | ---: |
-| CPU | 101 | 106 | 71 | 53 |
-| GPU Assist `MAX` | **1,892** | **236** | **257** | **96** |
+| CPU | 113 | 109 | 71 | 54 |
+| GPU Assist `MAX` | **1,886** | **141** | **279** | **148** |
 
 <sub>Ryzen 7 5800XT, DDR4-3200, Samsung 970 EVO Plus, RTX 4070 SUPER. With GPU Assist the KV cache of the last layers can
 stay in VRAM (`llama.cpp` cache, `LLAMA_KV_GPU_LAYERS=N`); `mnemo-kv` serves the other layers from RAM and NVMe
@@ -99,7 +101,7 @@ All profiles store pages in `K8V4` (keys 8-bit, values 4-bit, 2.29× smaller tha
 
 ## Quickstart
 
-**[Download `mnemo-kv` v5.0.0 for Windows x64 →](https://github.com/TheRofli/mnemo-kv/releases/latest)**
+**[Download `mnemo-kv` v5.1.0 for Windows x64 →](https://github.com/TheRofli/mnemo-kv/releases/latest)**
 <sub>`mnemo_kv.dll`, `mnemo_kv_static.lib`, `mnemo_kv.h`, `python/mnemo_kv.py`, `bench_mnemo_kv.exe`.</sub>
 
 ```powershell

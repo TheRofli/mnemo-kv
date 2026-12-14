@@ -4,6 +4,28 @@ What changed in each version of `mnemo-kv`, newest first. Binaries for released 
 [Releases](https://github.com/TheRofli/mnemo-kv/releases) page; v5.0.0 is the first binary release with the v4.2
 and v4.3 work, which shipped inside [`mnemonic`](https://github.com/TheRofli/mnemonic) before.
 
+## v5.1.0 — parallel CPU decode pool, split-K attention, RAM-first tiering, and Vulkan GPU sparse path
+
+*2026-12-14 · ABI-compatible; saved `MNKV` states remain compatible*
+
+- **Persistent parallel decode pool & split-K attention (`mnemo_kv_set_decode_threads`, `LLAMA_MNEMO_KV_DECODE_THREADS`):**
+  decode attention no longer stalls on 2-KV-head models (`MiniCPM5`, `mneme-1`, `Qwen4`) under `ggml`'s small decode
+  thread count (`-t 3` / `-t 4`). A persistent worker pool (1 thread per physical core) splits both Quest scoring and
+  paged `K8V4` attention across KV heads and selected pages (`split-K` online-softmax merge), cutting filled-128K CPU
+  KV latency and lifting `MiniCPM5` Full-RAM `32K / 128K` from **12.8 / 11.8 → 21.0 / 21.7 tok/s** inside
+  [`mnemonic` v7.0.0](https://github.com/TheRofli/mnemonic/releases/tag/v7.0.0).
+- **RAM-first `K8V4` tiering when budget permits:** keeps all `K8V4` pages in RAM (`ram_frac = 1.0`, zero NVMe page
+  faults) on Full-RAM and healthy 6 GB SSD budgets while preserving the `20% RAM / 80% NVMe` (`≤256` pages) cap on tight
+  budgets. `MiniCPM5` 6 GB SSD jumps **11.9 / 11.1 → 19.0 / 15.3 tok/s** at filled 32K / 128K.
+- **Native Vulkan GPU sparse attention support (`mnemonic` v7.0.0 `LLAMA_MNEMO_KV_GPU=1`):** exposes direct host
+  page/index snapshots for GPU-side 512-slot `K8V4` page caching and Vulkan Quest + paged attention, lifting `MiniCPM5`
+  `MAX` at filled 128K from **13.1 → 29.2 tok/s (`2.23×`)** at **1.30 GB VRAM** (down from 2.08 GB) and `32K` KLD
+  `0.0654` vs `0.0673` on CPU.
+- **Zero-copy Qwen4 QSA path & prompt-cache `state_clear` fix:** Qwen4 GPU Assist `MAX` jumps from **10.2 → 27.8 tok/s**
+  (32K) and **4.0 → 26.1 tok/s** (128K), and incompatible disk prompt-cache snapshots are cleanly discarded instead of
+  tripping `llama_kv_cache::state_clear`.
+- **28/28 C++20/C99 unit tests PASS** (`/W4`, 0 warnings).
+
 ## v5.0.0 - mneme-kv is now mnemo-kv
 
 *2026-12-11 · breaking: names only; the algorithm and the saved-state format are unchanged*
