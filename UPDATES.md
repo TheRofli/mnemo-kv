@@ -4,6 +4,23 @@ What changed in each version of `mnemo-kv`, newest first. Binaries for released 
 [Releases](https://github.com/TheRofli/mnemo-kv/releases) page; v5.0.0 is the first binary release with the v4.2
 and v4.3 work, which shipped inside [`mnemonic`](https://github.com/TheRofli/mnemonic) before.
 
+## v5.2.0 — 8-token speculative verify fast path (`DFlash2`) & lazy `direct_ram_` allocation (`-9 GiB` 128K startup peak)
+
+*2026-12-15 · ABI-compatible; saved `MNKV` states remain compatible*
+
+- **8-token speculative verification (`n_tokens <= 8`) in `kv_engine.cpp`:** extends the persistent parallel decode pool,
+  Quest step-reuse, and cross-step prefetch from `n_tokens <= 4` (MTP) to `n_tokens <= 8` (`DFlash2` block-diffusion
+  speculation), selecting Quest pages from anchor query `q[0]`. Lifts CPU `mnemo-kv` on `Nanbeige4.3-3B + DFlash2` by
+  **`5.6×` at 12K (`6.5 → 36.3 tok/s`)** and **`10.3×` at 32K (`1.98 → 20.4 tok/s`)**.
+- **Lazy `direct_ram_` slab allocation (`-9.0 GiB` live RAM peak at 128K):** removes eager `memset(0)` across uncommitted
+  `direct_ram_` pages on `mnemo_kv_create()`, letting Windows commit virtual pages on demand. On 44-layer 8-KV
+  `Nanbeige4.3-3B` at `128K`, live startup Working Set drops from **`21.79 GiB → 12.75 GiB`**.
+- **Pairs with `mnemonic` v7.2.0 generalized Vulkan GPU sparse attention (`C4 v5.2`):** supports 5 GQA shader profiles
+  (`p32_2`, `p48_8`, `p32_4`, `p32_8`, `p64_8`), multi-token `n = 1..8` causal verification, zero-wipe rollback, and
+  per-layer `HostStore` descriptor slices past Vulkan's 4 GiB SSBO cap — delivering **`71.3–98.0 tok/s` at 32K** and
+  **`65.9–85.0 tok/s` at 128K** on `Nanbeige4.3-3B` (`44L × 8KV`).
+- **28/28 C++20/C99 unit tests PASS** (`ctest -C Release`).
+
 ## v5.1.0 — parallel CPU decode pool, split-K attention, RAM-first tiering, and Vulkan GPU sparse path
 
 *2026-12-14 · ABI-compatible; saved `MNKV` states remain compatible*

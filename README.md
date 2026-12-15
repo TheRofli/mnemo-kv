@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/TheRofli/mnemo-kv/releases/latest"><img src="https://img.shields.io/badge/RELEASE-v5.1.0-2EE6C5?style=for-the-badge&labelColor=111015" alt="Release v5.1.0" /></a>
+  <a href="https://github.com/TheRofli/mnemo-kv/releases/latest"><img src="https://img.shields.io/badge/RELEASE-v5.2.0-2EE6C5?style=for-the-badge&labelColor=111015" alt="Release v5.2.0" /></a>
   <img src="https://img.shields.io/badge/GPU%20REQUIRED-NONE%20(PURE%20CPU)-18D860?style=for-the-badge&labelColor=111015" alt="Pure CPU" />
   <img src="https://img.shields.io/badge/TESTS-28%2F28%20PASS-FFB800?style=for-the-badge&labelColor=111015" alt="28/28 Tests" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/LICENSE-MIT-18D860?style=for-the-badge&labelColor=111015" alt="MIT License" /></a>
@@ -41,11 +41,13 @@ index, picks pages until each head is covered, fetches the missing ones and atte
 
 ## Models
 
-Generation speed inside [`mnemonic`](https://github.com/TheRofli/mnemonic) v7.0.0, tok/s, `Balanced`, with the context
-really filled (then three more chat turns at that depth). `mnemo-kv` v5.1 keeps the full `K8V4` cache in RAM when the
-budget allows without starving experts (falling back to 20% RAM / 80% NVMe on tight budgets), fans decode out across an
-8-thread persistent pool with split-K attention, and runs native Vulkan GPU sparse attention on `MiniCPM5` / `mneme-1`
-in GPU Assist.
+Generation speed inside [`mnemonic`](https://github.com/TheRofli/mnemonic) v7.0–v7.2, tok/s, with the context
+really filled (then chat turns at that depth). `mnemo-kv` v5.2 keeps the full `K8V4` cache in RAM when the
+budget allows without starving experts (lazy zero-`memset` allocation; falls back to 20% RAM / 80% NVMe on tight
+budgets), supports up to **`n <= 8` multi-token speculative verification** (`DFlash2` / `MTP`), fans CPU decode out
+across an 8-thread persistent pool with split-K attention, and pairs with `mnemonic`'s generalized Vulkan GPU sparse
+attention (`C4 v5.2`: 5 head-group profiles `p32_2`/`p48_8`/`p32_4`/`p32_8`/`p64_8` + per-layer `HostStore` slices up
+to `256K`).
 
 <details open>
 <summary><img src="assets/models/openbmb.png" width="22" alt="" align="middle"> &nbsp;<b>MiniCPM5-15B-A2.5B</b> &nbsp;·&nbsp; 28 attention layers</summary>
@@ -77,6 +79,22 @@ in GPU Assist.
 
 </details>
 
+<details open>
+<summary><b>Nanbeige4.3-3B (4B Looped)</b> &nbsp;·&nbsp; 44 attention layers (48Q / 8KV, `DFlash2 n<=8`)</summary>
+
+<br>
+
+| RTX 4070 SUPER + DDR4-3200 (`mnemonic v7.2.0`) | 32K (24K filled) | 128K (96K filled) |
+| --- | ---: | ---: |
+| GPU + `DFlash2` + `C4 v5.2` (`Lossless`) | **71.3** | **65.9** |
+| GPU + `DFlash2` + `C4 v5.2` (`Balanced`) | **84.3** | **73.8** |
+| GPU + `DFlash2` + `C4 v5.2` (`Turbo`) | **88.8–98.0** | **85.0** *(81.6 in 3.7 GB)* |
+| 4 GB GPU (`2.58 GB` VRAM, no `DFlash2`, `slots=128`) | **51.2** | — |
+
+<sub>Measured inside `3.75–4.04 GB` VRAM (`LLAMA_DFLASH_MAX_KV=4096`), vs stock `Q8_0` 128K KV requiring `15.4 GB` VRAM (OOM). 32K RULER: `14/16 = 87.5%` (Lossless), 82K RULER: `6/7 = 85.7%` (Balanced, incl. `VT-4hop` PASS at `69.7 tok/s`).</sub>
+
+</details>
+
 **Reading the prompt** (prefill), tok/s over the whole prompt:
 
 | | MiniCPM5, 32K | MiniCPM5, 128K | Qwen4, 32K | Qwen4, 128K |
@@ -101,7 +119,7 @@ All profiles store pages in `K8V4` (keys 8-bit, values 4-bit, 2.29× smaller tha
 
 ## Quickstart
 
-**[Download `mnemo-kv` v5.1.0 for Windows x64 →](https://github.com/TheRofli/mnemo-kv/releases/latest)**
+**[Download `mnemo-kv` v5.2.0 for Windows x64 →](https://github.com/TheRofli/mnemo-kv/releases/latest)**
 <sub>`mnemo_kv.dll`, `mnemo_kv_static.lib`, `mnemo_kv.h`, `python/mnemo_kv.py`, `bench_mnemo_kv.exe`.</sub>
 
 ```powershell
