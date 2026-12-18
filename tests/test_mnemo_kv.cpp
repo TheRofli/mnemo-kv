@@ -1775,6 +1775,41 @@ static void test_v43_prefill_tiles_exact_parity() {
     CHECK(max_err < 1e-5, "prompt-tile attention error too high");
 }
 
+// Test 29: v6.0 mode D, page caps that grow with the context (page_frac), and the fixed caps without it
+static void test_v60_page_caps_grow_with_context() {
+    mnemo_kv_config_t cfg;
+    mnemo_kv_default_config(&cfg);
+    CHECK(cfg.page_frac == 0.0f, "v6.0 default page_frac must be 0 (fixed caps)");
+    cfg.num_layers = 1; cfg.num_q_heads = 16; cfg.num_kv_heads = 2;
+    cfg.head_dim = 128; cfg.page_tokens = 32; cfg.max_seq_len = 131072;
+    cfg.head_group_size = 2;
+    cfg.max_budget_pages = 96; cfg.expand_max_pages = 144; cfg.min_budget_pages = 16;
+
+    EngineConfig fixed = EngineConfig::from_c(cfg);
+    CHECK(fixed.max_pages_at(4096) == 96 && fixed.expand_pages_at(4096) == 144 && fixed.min_pages_at(4096) == 16,
+          "v6.0 page_frac 0 must keep the fixed caps");
+
+    cfg.page_frac = 3.0f / 32.0f;
+    EngineConfig d = EngineConfig::from_c(cfg);
+    // 32K (1,024 pages): 96, the fixed caps hold
+    CHECK(d.max_pages_at(1024) == 96 && d.expand_pages_at(1024) == 144 && d.min_pages_at(1024) == 16,
+          "v6.0 mode D must not lower the caps below the fixed ones");
+    // 64K and 128K: the caps grow with the pages
+    CHECK(d.max_pages_at(2048) == 192 && d.expand_pages_at(2048) == 288 && d.min_pages_at(2048) == 32,
+          "v6.0 mode D caps at 64K");
+    CHECK(d.max_pages_at(4096) == 384 && d.expand_pages_at(4096) == 576 && d.min_pages_at(4096) == 64,
+          "v6.0 mode D caps at 128K");
+    // a cap that is off stays off
+    cfg.max_budget_pages = 0; cfg.expand_max_pages = 0; cfg.min_budget_pages = 0;
+    EngineConfig off = EngineConfig::from_c(cfg);
+    CHECK(off.max_pages_at(4096) == 0 && off.expand_pages_at(4096) == 0 && off.min_pages_at(4096) == 0,
+          "v6.0 mode D must not switch on a cap that is off");
+    cfg.page_frac = -1.0f;
+    CHECK(EngineConfig::from_c(cfg).page_frac == 0.0f, "v6.0 a negative page_frac reads as 0");
+
+    std::cout << "[PASS] Test 29 (v6.0 mode D: page caps 96/144/16 at 32K, 192/288/32 at 64K, 384/576/64 at 128K)\n";
+}
+
 int main() {
     test_quant_matvec_parity();
     test_quest_upper_bound_invariant();
@@ -1803,6 +1838,7 @@ int main() {
     test_v42_hadamard_rotation();
     test_v42_state_save_load_roundtrip();
     test_v43_prefill_tiles_exact_parity();
-    std::cout << "\nALL 28 MNEMO-KV v4.3 TESTS PASSED 100%!\n";
+    test_v60_page_caps_grow_with_context();
+    std::cout << "\nALL 29 MNEMO-KV v6.0 TESTS PASSED 100%!\n";
     return 0;
 }

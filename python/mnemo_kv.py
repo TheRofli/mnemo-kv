@@ -51,6 +51,8 @@ class MnemoKVConfig(ctypes.Structure):
         ("coverage_target", ctypes.c_float),
         ("expand_max_pages", ctypes.c_int32),
         ("reuse_min_head_cosine", ctypes.c_float),
+        ("enable_hadamard", ctypes.c_int32),
+        ("page_frac", ctypes.c_float),
     ]
 
 

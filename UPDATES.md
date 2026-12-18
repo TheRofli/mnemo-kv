@@ -4,6 +4,24 @@ What changed in each version of `mnemo-kv`, newest first. Binaries for released 
 [Releases](https://github.com/TheRofli/mnemo-kv/releases) page; v5.0.0 is the first binary release with the v4.2
 and v4.3 work, which shipped inside [`mnemonic`](https://github.com/TheRofli/mnemonic) before.
 
+## v6.0.0 - Page caps that grow with the context
+
+*2026-12-18 · ABI change: `mnemo_kv_config_t` has one more field (`page_frac`); saved `MNKV` states remain compatible*
+
+- **`page_frac` (mode D).** The page caps were fixed numbers: `max_budget_pages` 96 is 9% of a 32K context and 2.3% of a
+  128K one. With `page_frac` set, at every step the cap is at least that share of the layer's complete pages, the
+  expansion cap (`expand_max_pages`) 1.5 times it and the floor of a streaming layer (`min_budget_pages`) a sixth of it.
+  Below the fixed caps nothing changes, and `page_frac = 0` (the default) keeps them bit for bit. `llama.cpp` bridge:
+  `LLAMA_MNEMO_KV_PAGE_FRAC`.
+- **Measured** with mneme-1 Preview `Q4_K` (a MiniCPM5 fine-tune) at 128K, 512 tokens teacher-forced against the same
+  model with dense FP16 attention, Balanced settings: KL divergence 0.147 -> **0.077** with `page_frac = 3/32` (384 /
+  576 / 64 pages at 128K), perplexity gap +9.6% -> +0.7%, divergence on retrieval spans 0.190 -> 0.086, decode step 122 ->
+  134 ms. What did not help: re-scoring every step (0.145), a 95% coverage target (0.163), a 25% budget (0.158).
+- **Python binding:** `MnemoKVConfig` carries `enable_hadamard` and `page_frac` (the struct ended one field early since
+  v4.2).
+- **29/29 tests pass**, the new one on the caps at 32K, 64K and 128K.
+- Ships in [mnemonic v9.2.0](https://github.com/TheRofli/mnemonic/releases/tag/v9.2.0), Balanced and Lossless.
+
 ## v5.2.0 — 8-token speculative verify fast path (`DFlash2`) & lazy `direct_ram_` allocation (`-9 GiB` 128K startup peak)
 
 *2026-12-15 · ABI-compatible; saved `MNKV` states remain compatible*

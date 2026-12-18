@@ -23,9 +23,9 @@ rest on NVMe, so going from 32K to 256K adds little more than the index. No trai
 
 | Download | Size | |
 |---|---:|---|
-| [`mnemo-kv-v5.2.0-win64.zip`](https://github.com/TheRofli/mnemo-kv/releases/latest) | 1.1 MB | `mnemo_kv.dll`, static library, header, Python binding, benchmark tool |
+| [`mnemo-kv-v6.0.0-win64.zip`](https://github.com/TheRofli/mnemo-kv/releases/latest) | 1.1 MB | `mnemo_kv.dll`, static library, header, Python binding, benchmark tool |
 
-[SHA-256 checksums](https://github.com/TheRofli/mnemo-kv/releases/latest) · [Build from source](#use-it) · 28 of 28 tests pass · MIT
+[SHA-256 checksums](https://github.com/TheRofli/mnemo-kv/releases/latest) · [Build from source](#use-it) · 29 of 29 tests pass · MIT
 
 ## Benchmarks
 
@@ -50,6 +50,7 @@ rest on NVMe, so going from 32K to 256K adds little more than the index. No trai
 | KV cache at 256K, Flint v1.1 (40B) | **322 MiB** instead of 7,168 MiB in FP16, 22× smaller |
 | Nanbeige4.3-3B with DFlash2 drafts, GPU sparse attention | 71.3–98.0 tok/s at 32K, 65.9–85.0 at 128K, in 3.8–4.0 GB of VRAM (a dense `Q8_0` cache needs 15.4 GB at 128K) |
 | Quality against dense FP16 attention, MiniCPM5 | KL divergence 0.067 at 32K, 0.152 at 128K; top-1 token agreement 88.9% and 90.3% |
+| The same at 128K, mneme-1 (a MiniCPM5 fine-tune), Balanced | KL divergence 0.147 with fixed page caps, **0.077** with the caps that grow with the context (v6.0); perplexity gap +9.6% and +0.7% |
 | Retrieval, RULER | 18 of 18 at 16K–32K (v2.1); 14 of 16 at 32K and 6 of 7 at 82K, Nanbeige (v5.2) |
 
 <sub>Every run and its raw JSON: [Benchmarks](docs/BENCHMARKS.md).</sub>
@@ -65,8 +66,8 @@ Pages are stored as `K8V4` (keys 8-bit, values 4-bit), 2.29× smaller than FP16.
 
 | Profile | Pages per step | Best for |
 |---|---|---|
-| **Lossless** | every page while it fits in RAM (to 32K), then 128 to 192 | exact code, multi-step reasoning |
-| **Balanced** | 96 to 144, until 90% of each head is covered | long documents, chat |
+| **Lossless** | every page while it fits in RAM (to 32K), then 128 to 192, from 43K 3/32 of the pages (384 to 576 at 128K) | exact code, multi-step reasoning |
+| **Balanced** | 96 to 144, until 90% of each head is covered; from 32K 3/32 of the pages (384 to 576 at 128K) | long documents, chat |
 | **Turbo** | 64 to 112, at 86% | the fastest 32K–256K |
 
 More, with diagrams: [How it works](docs/HOW_IT_WORKS.md).
@@ -89,6 +90,7 @@ mnemo_kv_config_t cfg;
 mnemo_kv_default_config(&cfg);
 cfg.kv_quant_mode       = MNEMO_KV_QUANT_K8V4;
 cfg.max_budget_pages    = 96;              // Balanced (64 Turbo, 128 Lossless)
+cfg.page_frac           = 3.0f / 32.0f;    // v6.0: the caps grow with the context (384 pages at 128K)
 cfg.max_ram_pages       = 256;             // constant RAM per layer at any context
 cfg.coverage_target     = 0.90f;
 cfg.nvme_slab_path      = "D:\\kv_slab.bin";

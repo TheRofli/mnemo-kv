@@ -1,4 +1,4 @@
-# `mnemo-kv` Benchmarks & Cross-Architecture Validation (`v1.0`–`v5.1`)
+# `mnemo-kv` Benchmarks & Cross-Architecture Validation (`v1.0`–`v6.0`)
 
 All measurements below were collected on real models (`Qwen/Qwen2.5-7B-Instruct`, `ibm-granite/granite-3.1-3b-a800m-instruct` MoE, `MiniCPM5-15B-A2.5B`, `mneme-1 Preview 15B-A2.5B`, `Flint v1.1 40B-A2.5B`, `LFM2.5-24B-A2B`, and hybrid DeltaNet+QSA `Qwen4-35B-A3B` inside `TheRofli/mnemonic v6.0–v7.0`) and real hardware (`AMD Ryzen 7 5800XT` 8C/16T Dual-Channel DDR4-3200 + `Samsung SSD 970 EVO Plus 1TB NVMe`, Windows 11, `FILE_FLAG_OVERLAPPED | FILE_FLAG_NO_BUFFERING`).
 
@@ -9,6 +9,32 @@ All measurements below were collected on real models (`Qwen/Qwen2.5-7B-Instruct`
 > - **v3.0 Live `4K / 16K / 32K` + Offset-Binary AVX2 + `ggml-MT` + `StepReuse=4` + `12/12` RULER:** [`benchmarks/v30_live_speed_and_ruler.json`](benchmarks/v30_live_speed_and_ruler.json)
 > - **v2.1 Live `4K / 16K / 32K` + `K8V4` + Score-Adaptive + `Qwen4` MTP + `18/18` RULER:** [`benchmarks/v21_live_benchmarks.json`](benchmarks/v21_live_benchmarks.json)
 > - **v2.0 Live `llama.cpp` + `16K–32K` RULER JSONs:** [`benchmarks/v20_live_benchmarks.json`](benchmarks/v20_live_benchmarks.json), [`benchmarks/v20_ruler_eval.json`](benchmarks/v20_ruler_eval.json)
+
+---
+
+## v6.0 — Page Caps That Grow With the Context, `KLD@128K` Against Dense Attention
+
+mneme-1 Preview `Q4_K_exps` (a MiniCPM5 fine-tune, 28 layers, 32Q/2KV, `d = 128`) inside `mnemonic` v9.2.0, CPU path,
+`K8V4` pages in RAM. The 128K context is filled with text, then 512 tokens are teacher-forced and compared with the same
+model running dense FP16 attention (its own reference run). Balanced settings (`attn_budget_frac` 0.125, caps 96 / 144
+/ 16 pages, `coverage_target` 0.90, `adaptive_top_p` 0.85, `step_reuse_interval` 4), one setting changed per row:
+
+| Setting | KL divergence | retrieval spans | perplexity gap | top-1 | pages per step | step |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Balanced, fixed caps (v9.1) | 0.1468 | 0.1898 | +9.6% | 90.91% | 141.5 | 122.4 ms |
+| picks re-scored every step | 0.1453 | 0.1906 | +9.8% | 91.52% | 141.5 | 131.0 ms |
+| coverage target 95%, adaptive top-p 0.95 | 0.1630 | 0.2229 | +11.0% | 91.11% | 142.7 | 115.3 ms |
+| budget 25% | 0.1577 | 0.2013 | +12.3% | 89.29% | 141.6 | 114.6 ms |
+| caps 192 / 288 / 32 | 0.1118 | 0.1388 | +6.8% | 90.30% | 271.1 | 118.9 ms |
+| caps 288 / 432 / 48 | 0.0949 | 0.1155 | +2.4% | 91.11% | 381.3 | 131.0 ms |
+| caps 384 / 576 / 64 | 0.0693 | 0.0644 | +0.5% | 92.73% | 468.1 | 135.7 ms |
+| **mode D: `page_frac` 3/32 on the fixed caps (v9.2)** | **0.0773** | 0.0857 | +0.69% | 90.91% | 433.4 | 133.6 ms |
+
+These are quality runs: other work ran beside some of them, so the step times are rough.
+
+The fixed caps hold 2.3% of a 128K context's pages; the coverage target and the budget fraction cannot add pages past
+them, so only the caps move the divergence. With `page_frac = 3/32` the caps reach 384 / 576 / 64 at 4,096 pages; below
+1,024 pages (32K) nothing changes. The filled-context speeds in the v5.1 table below were measured with the fixed caps.
 
 ---
 

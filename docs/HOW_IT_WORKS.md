@@ -38,8 +38,14 @@ index, picks pages until each head is covered, fetches the missing ones and atte
 
 | Profile | Pages attended per step | Best for |
 | --- | --- | --- |
-| **Lossless** | every page while it fits in RAM (to 32K), else 128, up to 192 | exact code, multi-step reasoning |
-| **Balanced** | 96, up to 144 until 90% of each head is covered; picks reused for up to 4 steps | long documents, chat |
+| **Lossless** | every page while it fits in RAM (to 32K), else 128, up to 192; past 43K 3/32 of the pages | exact code, multi-step reasoning |
+| **Balanced** | 96, up to 144 until 90% of each head is covered; picks reused for up to 4 steps; past 32K 3/32 of the pages | long documents, chat |
+
+**Caps that grow with the context (v6.0).** A fixed cap of 96 pages is 9% of a 32K context and 2.3% of a 128K one. With
+`page_frac` set, the cap is at least that share of the context's complete pages, the expansion cap 1.5 times it and the
+floor of a streaming layer a sixth of it; below the fixed caps nothing changes. At 128K, 3/32 gives 384 / 576 / 64
+pages instead of 96 / 144 / 16: mneme-1's KL divergence against dense attention falls from 0.147 to 0.077, for a decode
+step of 134 ms instead of 122 ([Benchmarks](BENCHMARKS.md)).
 | **Turbo** | 64, up to 112 at 86% coverage; picks reused for up to 6 steps | the fastest 32K–256K decode |
 
 ## Configuration
@@ -59,6 +65,7 @@ cfg.reuse_cosine_thresh       = 0.85f;
 cfg.reuse_min_head_cosine     = 0.70f;
 cfg.coverage_target           = 0.90f;
 cfg.expand_max_pages          = 144;
+cfg.page_frac                 = 3.0f / 32.0f;  // v6.0: the three caps grow with the context (0 = fixed)
 cfg.adaptive_top_p            = 0.85f;
 cfg.num_threads               = 1;      // 0 extra OS threads with the cooperative _mt_ calls
 cfg.nvme_slab_path            = "D:\\kv_slab.bin";
